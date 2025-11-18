@@ -6,7 +6,8 @@ import { Head, usePage, router } from '@inertiajs/react';
 import { LayoutDashboard, Calendar, Boxes, ArrowRight, TrendingUp } from 'lucide-react';
 import salas from '@/routes/salas';
 import reservas from '@/routes/reservas';
-import elementos from '@/routes/elementos';
+import equipos from '@/routes/equipos';
+
 //charts
 import { Pie, PieChart, BarChart, CartesianGrid, XAxis, YAxis, Bar, BarProps } from 'recharts';
 import { ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
@@ -17,9 +18,9 @@ declare module '@inertiajs/core' {
     stats: {
       total_salas: number;
       total_reservas: number;
-      total_elementos: number;
-      reservas_por_sala: ReservaPorSala[];
-      docentes_con_reservas: DocenteConReservas[];
+      total_equipos: number;
+     reservas_por_sala: ReservaPorSala[];
+     // docentes_con_reservas: DocenteConReservas[];
     };
     [key: string]: any; // Firma de índice para compatibilidad con Inertia
   }
@@ -32,25 +33,25 @@ const breadcrumbs: BreadcrumbItem[] = [
         href: dashboard().url,
     },
 ];
-const colors = ['#2662d9', '#2EB88A', '#E23670'];
+//const colors = ['#2662d9', '#2EB88A', '#E23670'];
 export default function Dashboard() {
     const { stats } = usePage<PageProps>().props;
-    
+    const colors = ['#3b82f6', '#10b981', '#ef4444', '#f59e0b', '#8b5cf6', '#ec4899'];
     // Datos para el gráfico de pastel (reservas por sala)
     //este codigo ya es generico nomas si usamos un piechardata
     const pieCharData = stats.reservas_por_sala.map((sala: ReservaPorSala, index: number) => ({
         ...sala,
         fill: colors[index % colors.length],
     }));
-    
+   
     // Datos para el gráfico de barras (docentes con más reservas)
-    const barChartData = stats.docentes_con_reservas.map((docente: DocenteConReservas, index: number) => ({
+  /*  const barChartData = stats.docentes_con_reservas.map((docente: DocenteConReservas, index: number) => ({
         ...docente,
         id: docente.id.toString(), // Aseguramos que el id sea string para recharts
         fill: colors[index % colors.length],
         nombre_completo: `${docente.nombre} ${docente.apellido}`.trim()
     }));
-
+*/
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Panel de Control" />
@@ -68,8 +69,8 @@ export default function Dashboard() {
                                 Salas
                             </CardTitle>
                             <div className="relative">
-                                <LayoutDashboard className="h-5 w-5 text-blue-600 dark:text-blue-400 transition-all duration-300 group-hover:scale-110" />
-                                <div className="absolute inset-0 text-blue-600 dark:text-blue-400 opacity-0 group-hover:opacity-20 blur-xl transition-opacity duration-300" />
+                                <LayoutDashboard className="h-5 w-5 text-orange-600 dark:text-orange-400 transition-all duration-300 group-hover:scale-110" />
+                                <div className="absolute inset-0 text-orange-600 dark:text-orange-400 opacity-0 group-hover:opacity-20 blur-xl transition-opacity duration-300" />
                             </div>
                         </CardHeader>
                         
@@ -123,13 +124,13 @@ export default function Dashboard() {
                     {/* Elementos Card */}
                     <Card
                         className="group relative overflow-hidden transition-all duration-300 hover:shadow-xl hover:shadow-orange-500/20 cursor-pointer border-2 hover:border-primary/50 hover:-translate-y-1"
-                        onClick={() => router.visit(elementos.index().url)}
+                        onClick={() => router.visit(equipos.index().url)}
                     >
                         <div className="absolute inset-0 bg-gradient-to-br from-orange-500/10 to-amber-500/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                         
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
                             <CardTitle className="text-sm font-medium text-muted-foreground group-hover:text-foreground transition-colors">
-                                Elementos
+                                Equipos
                             </CardTitle>
                             <div className="relative">
                                 <Boxes className="h-5 w-5 text-orange-600 dark:text-orange-400 transition-all duration-300 group-hover:scale-110" />
@@ -141,7 +142,7 @@ export default function Dashboard() {
                             <div className="flex items-end justify-between">
                                 <div>
                                     <div className="text-3xl font-bold group-hover:scale-105 transition-transform duration-300 inline-block">
-                                        {stats.total_elementos}
+                                        {stats.total_equipos}
                                     </div>
                                     <p className="text-xs text-muted-foreground mt-1">Total registrados</p>
                                 </div>
@@ -156,12 +157,12 @@ export default function Dashboard() {
                 {/* Grid responsivo para los gráficos lado a lado */}
                 <div className="grid gap-6 lg:grid-cols-2">
                     {/* Gráfico de Pastel - Reservas por Sala */}
-                    <Card className="relative overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
+                   <Card className="relative overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
                         <CardHeader className="items-center pb-0">
                             <CardTitle>Reservas por Sala</CardTitle>
                             <CardDescription>Año 2025</CardDescription>
                         </CardHeader>
-                        <CardContent className="flex-1 pb-0">
+                    <CardContent className="flex-1 pb-0">
                             <ChartContainer config={{}} className="mx-auto max-h-[300px] w-full md:max-h-[370px]">
                                 <PieChart>
                                     <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
@@ -182,9 +183,9 @@ export default function Dashboard() {
                             </div>
                         </CardFooter>
                     </Card>
-
-                    {/* Gráfico de Barras - Reservas por Docente */}
-                    <Card className="relative overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
+                        
+                    
+                  {/*  <Card className="relative overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
                         <CardHeader className="items-center pb-0">
                             <CardTitle>Reservas por Docente</CardTitle>
                             <CardDescription>Top 5 docentes con más reservas</CardDescription>
@@ -244,6 +245,7 @@ export default function Dashboard() {
                             </div>
                         </CardFooter>
                     </Card>
+                    */}
                 </div>
             </div>
         </AppLayout>

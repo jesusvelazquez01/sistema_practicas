@@ -1,178 +1,282 @@
 
+import AppLayout from '@/layouts/app-layout';
+import { Head, useForm, Link } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import AppLayout from '@/layouts/app-layout';
-import {  PageProps, Sala, type BreadcrumbItem} from '@/types';
-import {disponibilidad} from '@/constants/estados';
-import { Head, router, useForm} from '@inertiajs/react';
-import { CheckCircle2, Loader2, Pencil } from 'lucide-react';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { useState } from 'react';
+import { ArrowLeft, ChevronDownIcon, FileText, Loader2, Save, Upload, X } from 'lucide-react';
 import salas from '@/routes/salas';
+import { type BreadcrumbItem, Sala, Disponibilidad } from '@/types';
+import React, { useState } from 'react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { disponibilidad } from '@/constants/estados';
 
-interface Props  {
-  sala: Sala;
-}
 const breadcrumbs: BreadcrumbItem[] = [
-    {
-        title: 'Salas',
-        href: '/salas',
-    },
-    {
-        title: 'Editar',
-        href: '',
-    },
+    { title: 'Salas', href: '/salas' },
+    { title: 'Editar', href: '' },
 ];
 
+interface Props {
+    sala: Sala;
+}
+
 export default function Edit({ sala }: Props) {
-  // Inicializamos el formulario con los datos de la sala que recibimos como prop
-  const { data, setData, put, processing, errors } = useForm({
-    nombre: sala.nombre || '',
-    disponibilidad: sala.disponibilidad as 'disponible' | 'ocupada' | 'mantenimiento' || 'disponible',
-  });
-  //Este es para poder mostrar el cartel si hay algun dato cargado, se activa para mostrar
- const [mostrarCartelCancelar,setMostrarCartelCancelar]= useState(false);
+    // useForm con datos iniciales
+    //Cuando usamos put no nos deja enviar archivos, por eso cambiamos a post 
+    //segun la documentacion de inertiajs
+    const { data, setData, post, processing, errors, reset } = useForm({
+        nombre: sala.nombre,
+        disponibilidad: sala.disponibilidad,
+        capacidad: sala.capacidad,
+        imagen_url: null as File | null,
+        _method: 'PUT',
+    });
 
-   
-    const handleSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
-        // Usamos put para actualizar el recurso existente
-        put(salas.update(sala.id).url);
-    };
+    // Estados para preview y drag & drop
+    const [previewUrl, setPreviewUrl] = useState<string | null>(sala.imagen_url || null);
+    const [isDragOver, setIsDragOver] = useState(false);
 
-    const handleCancel = () => {
-      //Aca este if dice, si hay algun nombre o disponibilidad cargado en el evento del handleCancel, mostra el cartel
-      //por eso es que dice setMostrarCartelCancelar(true)
-        if (data.nombre || data.disponibilidad) {
-            setMostrarCartelCancelar(true);
+    const generatePreview = (file: File) => {
+        if (file.type.startsWith('image/')) {
+            const reader = new FileReader();
+            reader.onload = () => setPreviewUrl(reader.result as string);
+            reader.readAsDataURL(file);
         } else {
-          //Si no hay nada directamente cuando le doy clic al boton cancelar voy directamente a salas.index
-            router.visit(salas.index().url);
+            setPreviewUrl(null);
         }
     };
-    const confirmCancel = () => {
-            router.visit(salas.index().url);
-        };
+
+    // Manejar selección de archivo
+    const handleFileSelect = (file: File) => {
+        setData('imagen_url', file);
+        generatePreview(file);
+    };
+
+    // Manejar drag & drop
+    const handleDrop = (e: React.DragEvent) => {
+        e.preventDefault();
+        setIsDragOver(false);
+        const file = e.dataTransfer.files[0];
+        if (file) handleFileSelect(file);
+    };
+
+    // Remover archivo
+    const handleRemoveFile = () => {
+        setData('imagen_url', null);
+        setPreviewUrl(null);
+    };
+
+    const handleSubmit = (e: React.FormEvent) => {
+        e.preventDefault();
+        post(salas.update(sala.id).url, {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => {
+                // Success
+            },
+            onError: (errors) => {
+                console.error('Errores de validación:', errors);
+            },
+        });
+    };
+
     return (
-        //AppLayout se encarga de basicamente de decirle que todo el contenido va a estar dentro del marco del header 
         <AppLayout breadcrumbs={breadcrumbs}>
-            {/* Header es el titulo de la pagina  */}
-            <Head title="Editar Sala" />
-             <div className="min-h-screen bg-gradient-to-br p-3">
-            <div className="max-w-7xl mx-auto space-y-6">
-        {/* Header principal */}
-        <div className="text-align-left">
-            <h1 className="text-2xl font-bold bg-gradient-to-r bg-blue-400 bg-clip-text text-transparent flex items-center gap-2">
-              <Pencil className="h-5 w-5 text-blue-400" />
-              Editar Sala
-            </h1>
-            <p className="text-slate-600 dark:text-slate-400">
-              Modifica la información de la sala seleccionada
-            </p>
-        </div>
+            <Head title={`Editar Sala: ${sala.nombre}`} />
 
-        {/* Card principal */}
-        <Card className="shadow-lg border-2 border-orange-100 dark:border-blue-900">
-          <CardHeader className="bg-gradient-to-r">
-            <CardTitle className="flex items-center gap-2 text-blue-400">
-              <CheckCircle2 className="h-5 w-5 text-blue-400" />
-              Editar Información de la Sala
-            </CardTitle>
-            <CardDescription>
-              Modifica los campos necesarios y guarda los cambios.
-            </CardDescription>
-          </CardHeader>
-
-          
-            <CardContent className="space-y-6 pt-6">
-              {/* Nombre */}
-              <div className="space-y-2">
-                <Label htmlFor="nombre" className="text-base font-semibold">
-                  Nombre de la Sala
-                </Label>
-                <Input
-                  id="nombre"
-                  placeholder="Ej: Gabinete Informatico"
-                  value={data.nombre}
-                  onChange={(e) => setData('nombre', e.target.value)}
-                  disabled={processing}
-                  className="focus-visible:ring-orange-50"
-                />
-                {errors.nombre && (
-                  <p className="text-sm text-red-500">{errors.nombre}</p>
-                )}
-              </div>
-              
-
-              <Label htmlFor="disponibilidad">Área</Label>
-              <Select
-                value={data.disponibilidad}
-                onValueChange={(value) => setData('disponibilidad', value)}
-                disabled={processing}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Selecciona un área..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {disponibilidad.map((disponibilidad) => (
-                    <SelectItem key={disponibilidad.value} value={disponibilidad.value}>
-                      {disponibilidad.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              {/* Botones de Acción */}
-              <div className="flex flex-wrap gap-3 justify-end pt-6 mt-6">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleCancel}
-                  className="gap-2 bg-white hover:bg-gray-50 dark:bg-gray-800 dark:hover:bg-gray-700"
-                >
-                  Cancelar
-                </Button>
-                
-                <AlertDialog open={mostrarCartelCancelar} onOpenChange={setMostrarCartelCancelar}>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>¿Descartar cambios?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        Tienes datos sin guardar. ¿Estás seguro de salir sin guardar los cambios?
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Seguir editando</AlertDialogCancel>
-                      <AlertDialogAction onClick={confirmCancel}>
-                        Descartar
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-                
-                <Button
-                  type="submit"
-                  disabled={processing}
-                  onClick={handleSubmit}
-                  className="gap-2 bg-blue-400 dark:bg-blue-400"
-                >
-                  {processing ? (
-                    <div className="flex items-center gap-2">
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Guardando...
+            <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
+                {/* Header Section */}
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <h1 className="text-3xl font-semibold tracking-tight text-orange-400">
+                            Editar Sala
+                        </h1>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            Actualiza la información de la sala: {sala.nombre}
+                        </p>
                     </div>
-                  ) : (
-                    'Guardar'
-                  )}
-                </Button>
-              </div>
-            </CardContent>
-        </Card>
-      </div>
-    </div>
+                    <Link href={salas.index().url}>
+                        <Button variant="outline" className="gap-2">
+                            <ArrowLeft className="h-4 w-4" /> Volver
+                        </Button>
+                    </Link>
+                </div>
+
+                {/* Form Card */}
+                <Card className="shadow-lg">
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2 text-orange-400">
+                            <Save className="h-5 w-5" />
+                            Actualizar Datos de la Sala
+                        </CardTitle>
+                        <CardDescription className="mt-1">
+                            Modifica los campos necesarios y guarda los cambios
+                        </CardDescription>
+                    </CardHeader>
+
+                    <CardContent className="p-6">
+                        <form onSubmit={handleSubmit} className="space-y-6">
+                            {/* Grid de campos principales */}
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                {/* Nombre */}
+                                <div>
+                                    <Label htmlFor="nombre" className="font-semibold">
+                                        Nombre de la Sala
+                                    </Label>
+                                    <Input
+                                        id="nombre"
+                                        placeholder="Ej: Gabinete Informático"
+                                        value={data.nombre}
+                                        onChange={(e) => setData('nombre', e.target.value)}
+                                        className="mt-2"
+                                    />
+                                    {errors.nombre && (
+                                        <p className="text-red-500 text-sm mt-1">{errors.nombre}</p>
+                                    )}
+                                </div>
+
+                                {/* Disponibilidad */}
+                                <div>
+                                    <Label htmlFor="disponibilidad" className="font-semibold">
+                                        Disponibilidad
+                                    </Label>
+                                    <Select
+                                        value={data.disponibilidad}
+                                        onValueChange={(value: Disponibilidad) => setData('disponibilidad', value)}
+                                    >
+                                        <SelectTrigger className="mt-2">
+                                            <SelectValue placeholder="Selecciona disponibilidad..." />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {disponibilidad.map((dispo) => (
+                                                <SelectItem key={dispo.value} value={dispo.value}>
+                                                    {dispo.label}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    {errors.disponibilidad && (
+                                        <p className="text-red-500 text-sm mt-1">{errors.disponibilidad}</p>
+                                    )}
+                                </div>
+
+                                {/* Capacidad */}
+                                <div>
+                                    <Label htmlFor="capacidad" className="font-semibold">
+                                        Capacidad
+                                    </Label>
+                                    <Input
+                                        id="capacidad"
+                                        placeholder="Ej: 30"
+                                        type="number"
+                                        value={data.capacidad}
+                                        onChange={(e) => setData('capacidad', parseInt(e.target.value) || 0)}
+                                        className="mt-2"
+                                    />
+                                    {errors.capacidad && (
+                                        <p className="text-red-500 text-sm mt-1">{errors.capacidad}</p>
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* Foto */}
+                            <div className="flex flex-col gap-2 pt-4 border-t">
+                                <Label className="font-semibold">Foto de la Sala (Opcional)</Label>
+
+                                {!data.imagen_url && !previewUrl ? (
+                                    <Label
+                                        onDragOver={(e) => {
+                                            e.preventDefault();
+                                            setIsDragOver(true);
+                                        }}
+                                        onDragLeave={() => setIsDragOver(false)}
+                                        onDrop={handleDrop}
+                                        className={`flex h-32 w-full cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed transition ${
+                                            isDragOver
+                                                ? 'border-blue-400 bg-blue-50'
+                                                : 'border-gray-300 bg-gray-50'
+                                        } hover:bg-gray-100`}
+                                    >
+                                        <Input
+                                            type="file"
+                                            accept="image/*"
+                                            onChange={(e) =>
+                                                e.target.files?.[0] && handleFileSelect(e.target.files[0])
+                                            }
+                                            className="hidden"
+                                        />
+                                        <Upload className="h-8 w-8 text-gray-400" />
+                                        <p className="text-sm text-gray-600">
+                                            Arrastrá un archivo o <span className="font-semibold">hacé click</span>
+                                        </p>
+                                        <p className="text-xs text-gray-500">imágenes</p>
+                                    </Label>
+                                ) : (
+                                    <div className="relative rounded-md border border-gray-300 bg-white p-4">
+                                        <Button
+                                            type="button"
+                                            onClick={handleRemoveFile}
+                                            className="absolute top-2 right-2 rounded-full bg-red-500 p-1 text-white hover:bg-red-600"
+                                        >
+                                            <X size={16} />
+                                        </Button>
+
+                                        {previewUrl ? (
+                                            <img
+                                                src={previewUrl}
+                                                alt="Preview"
+                                                className="h-24 w-24 rounded object-cover"
+                                            />
+                                        ) : (
+                                            <div className="flex items-center gap-2">
+                                                <FileText className="h-6 w-6 text-gray-500" />
+                                                <span className="text-sm">
+                                                    {data.imagen_url?.name || 'Imagen actual de la sala'}
+                                                </span>
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+
+                                {errors.imagen_url && (
+                                    <p className="text-sm text-red-500">{errors.imagen_url}</p>
+                                )}
+                            </div>
+
+                            {/* Botones de Acción */}
+                            <div className="flex justify-end gap-3 pt-6 border-t">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => reset()}
+                                    disabled={processing}
+                                    className="gap-2"
+                                >
+                                    Revertir Cambios
+                                </Button>
+                                <Button
+                                    type="submit"
+                                    disabled={processing}
+                                    
+                                >
+                                    {processing ? (
+                                        <>
+                                            <Loader2 className="h-4 w-4 animate-spin" />
+                                            Guardando...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Save className="h-4 w-4" />
+                                            Guardar Cambios
+                                        </>
+                                    )}
+                                </Button>
+                            </div>
+                        </form>
+                    </CardContent>
+                </Card>
+            </div>
         </AppLayout>
     );
 }

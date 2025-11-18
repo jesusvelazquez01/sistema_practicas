@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\Sala;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use App\Models\Reserva;
 class SalaController extends Controller
 {
     /**
@@ -50,12 +51,29 @@ class SalaController extends Controller
         $validated = $request->validate([
             'nombre' => 'required|string|max:150',
             'disponibilidad' => 'required',
+            'capacidad' => 'required|integer',
+            'imagen_url' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
         ],[
             'nombre.required' => 'El nombre es requerido',
-            'disponibilidad.required' => 'La disponibilidad es requerida'
+            'disponibilidad.required' => 'La disponibilidad es requerida',
+            'capacidad.required' => 'La capacidad es requerida',
+            'capacidad.integer' => 'La capacidad debe ser un número entero',
+            'imagen_url.image' => 'El archivo debe ser una imagen',
+            'imagen_url.mimes' => 'La imagen debe ser un archivo de tipo: jpeg, png, jpg, gif, svg',
+            'imagen_url.max' => 'La imagen no debe ser mayor a 2048 kilobytes',
         ]);
+          $documentoUrl = null;
+            if ($request->hasFile('imagen_url')) {
+                $documentoUrl = '/storage/' . $request->file('imagen_url')->store('salas', 'public');
+            }
         //Acá ya pasados los datos y haberse validado pasan recien a crearse
-        Sala::create($validated);
+        Sala::create([
+            'nombre' => $validated['nombre'],
+            'disponibilidad' => $validated['disponibilidad'],
+            'capacidad' => $validated['capacidad'],
+            'imagen_url' => $documentoUrl,
+        ]);
+        
         //Aca lo que se hace es redireccionar
         return redirect()
         //A la ruta de salas.index
@@ -77,7 +95,14 @@ class SalaController extends Controller
      */
     public function show(string $id)
     {
-        //
+        $sala = Sala::with('reservas')->findOrFail($id);
+        $reservas = Reserva::with('user', 'capacitadores', 'equipos')
+            ->where('sala_id', $sala->id)
+            ->get();
+        $sala->reservas = $reservas;
+        return Inertia::render('Salas/Show',[
+            'sala' => $sala
+        ]);
     }
 
     /**
@@ -100,14 +125,26 @@ class SalaController extends Controller
             $request->validate([
                 'nombre' => 'required|string|max:150',
                 'disponibilidad' => 'required',
+                'capacidad' => 'nullable|integer',
+                'imagen_url' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
             ],[
-                //Aca es para que se muestren en español cuando dejemos vacio el campo y le demos a guardar tiene que aparecer
-                //el nombre es requerido
-                'nombre' => 'El nombre es requerido',
-                'disponibilidad' => 'La disponibilidad es requerida'
+                'nombre.required' => 'El nombre es requerido',
+                'disponibilidad.required' => 'La disponibilidad es requerida',
+                'capacidad.integer' => 'La capacidad debe ser un número entero',
+                'imagen_url.image' => 'El archivo debe ser una imagen',
+                'imagen_url.mimes' => 'La imagen debe ser un archivo de tipo: jpeg, png, jpg, gif, svg',
+                'imagen_url.max' => 'La imagen no debe ser mayor a 2048 kilobytes',
             ]);
+
+            $data = $request->only(['nombre', 'disponibilidad', 'capacidad']);
+
+            if ($request->hasFile('imagen_url')) {
+                $documentoUrl = '/storage/' . $request->file('imagen_url')->store('salas', 'public');
+                $data['imagen_url'] = $documentoUrl;
+            }
+
             //Una vez validado se actualiza con el metodo update
-            $sala->update($request->all());
+            $sala->update($data);
             return redirect()
             ->route('salas.index')
             ->with('success', 'Sala actualizada exitosamente');

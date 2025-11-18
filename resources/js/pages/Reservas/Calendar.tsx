@@ -1,7 +1,7 @@
 import { Head, Link, usePage, router } from '@inertiajs/react';
 import AppLayout from '@/layouts/app-layout';
 import { Button } from '@/components/ui/button';
-import { ChevronLeft, Plus, Trash2 } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { useState, useRef } from 'react';
 import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
@@ -9,30 +9,33 @@ import timeGridPlugin from '@fullcalendar/timegrid';
 import interactionPlugin from '@fullcalendar/interaction';
 import esLocale from '@fullcalendar/core/locales/es';
 import type { EventInput, DateSelectArg, EventClickArg } from '@fullcalendar/core';
-import { format, parseISO } from 'date-fns';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
-import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { InfoReserva } from '@/components/InfoReserva';
+import { ModalCreateReserva } from '@/components/ModalCreateReserva';
+import { ModalEditReserva } from '@/components/ModalEditReserva';
+import type { Sala, CapacitadorOption, EquipoOption, UserOption } from '@/types';
 
-interface Sala {
-    id: number;
-    nombre: string;
-    disponibilidad: boolean;
-}
-
-interface DocenteOption {
-    value: number;
-    label: string;
+interface ReservaFormData {
+    sala_id: string;
+    capacitador_ids: number[];
+    equipo_ids: number[];
+    user_id: string;
+    fecha: string;
+    hora_entrada: string;
+    hora_salida: string;
 }
 
 interface CalendarEvent extends EventInput {
     id: string;
     sala_id: number;
-    docente_id: number;
+    capacitador_id: number;
+    equipo_id?: number;
+    user_id?: number;
     fecha: string;
     hora_entrada: string;
     hora_salida: string;
+    capacitadores?: CapacitadorOption[];
+    equipos?: EquipoOption[];
+    user?: { value: number; label: string } | null;
 }
 
 const breadcrumbs = [
@@ -43,27 +46,56 @@ const breadcrumbs = [
 interface CalendarPageProps {
     sala: Sala;
     events: CalendarEvent[];
-    docentes: DocenteOption[];
+    capacitadores: CapacitadorOption[];
+    equipos: EquipoOption[];
+    users: UserOption[];
 }
 
 export default function Calendar() {
-    const { props } = usePage<{ props: CalendarPageProps }>();
-    const { sala, events, docentes } = props as unknown as CalendarPageProps;
-    const [currentView, setCurrentView] = useState('dayGridMonth');
+    const { props } = usePage();
+    const pageProps = props as unknown as CalendarPageProps;
+    const { sala, events, capacitadores, equipos, users } = pageProps;
+    
+    // Estados para los modales
     const [showCreateDialog, setShowCreateDialog] = useState(false);
-    const [selectedEvent, setSelectedEvent] = useState<DateSelectArg | null>(null);
-    const [formData, setFormData] = useState({
-        sala_id: sala.id.toString(),
-        docente_id: '',
+    const [showEditDialog, setShowEditDialog] = useState(false);
+    const [showInfoReserva, setShowInfoReserva] = useState(false);
+    const [selectedReservaData, setSelectedReservaData] = useState<CalendarEvent | null>(null);
+    const [isDeletingReserva, setIsDeletingReserva] = useState(false);
+    const [isEditingReserva, setIsEditingReserva] = useState(false);
+    
+    // Estado para datos iniciales del formulario de creación
+    const [initialCreateData, setInitialCreateData] = useState<{
+        fecha: string;
+        hora_entrada: string;
+        hora_salida: string;
+    }>({
         fecha: '',
         hora_entrada: '',
         hora_salida: ''
     });
+    
     const calendarRef = useRef<FullCalendar>(null);
 
-    const handleDateSelect = (selectInfo: DateSelectArg) => {
-        setSelectedEvent(selectInfo);
+    const handleDeleteReserva = () => {
+        if (!selectedReservaData) return;
         
+        setIsDeletingReserva(true);
+        router.delete(`/reservas/${selectedReservaData.id}`, {
+            onSuccess: () => {
+                setShowInfoReserva(false);
+                setSelectedReservaData(null);
+                setIsDeletingReserva(false);
+            },
+            onError: () => {
+                console.error('Error al eliminar la reserva');
+                setIsDeletingReserva(false);
+            },
+            preserveScroll: true
+        });
+    };
+
+    const handleDateSelect = (selectInfo: DateSelectArg) => {
         // Extraer fecha y hora correctamente sin problemas de zona horaria
         const startDate = selectInfo.start;
         const endDate = selectInfo.end;
@@ -77,9 +109,7 @@ export default function Calendar() {
         // Formatear hora de salida (HH:mm)
         const horaSalida = endDate.toTimeString().slice(0, 5);
         
-        setFormData({
-            sala_id: sala.id.toString(),
-            docente_id: '',
+        setInitialCreateData({
             fecha: fecha,
             hora_entrada: horaEntrada,
             hora_salida: horaSalida
@@ -88,27 +118,21 @@ export default function Calendar() {
     };
 
     const handleEventClick = (clickInfo: EventClickArg) => {
-        if (confirm(`¿Estás seguro de que quieres eliminar la reserva '${clickInfo.event.title}'?`)) {
-            router.delete(`/reservas/${clickInfo.event.id}`, {
-                onSuccess: () => {
-                    clickInfo.event.remove();
-                },
-                preserveScroll: true
-            });
+        const clickedId = String(clickInfo.event.id);
+        const reservaEvent = events.find(e => String(e.id) === clickedId);
+        
+        if (reservaEvent) {
+            setSelectedReservaData(reservaEvent);
+            setShowInfoReserva(true); 
         }
     };
 
-    const handleCreateReserva = (e: React.FormEvent) => {
-        e.preventDefault();
-        
-        if (!formData.docente_id) {
-            alert('Por favor seleccione un docente');
-            return;
-        }
-
+    const handleCreateReserva = (formData: ReservaFormData) => {
         const data = {
             sala_id: parseInt(formData.sala_id),
-            docente_id: parseInt(formData.docente_id),
+            capacitador_ids: formData.capacitador_ids,
+            equipo_ids: formData.equipo_ids,
+            user_id: formData.user_id ? parseInt(formData.user_id) : null,
             fecha: formData.fecha,
             hora_entrada: formData.hora_entrada,
             hora_salida: formData.hora_salida
@@ -117,7 +141,6 @@ export default function Calendar() {
         router.post('/reservas', data, {
             onSuccess: () => {
                 setShowCreateDialog(false);
-                // La página se recargará automáticamente con los nuevos datos
             },
             onError: (errors) => {
                 console.error('Error al crear reserva:', errors);
@@ -129,12 +152,33 @@ export default function Calendar() {
         });
     };
 
-    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-        const { name, value } = e.target;
-        setFormData(prev => ({
-            ...prev,
-            [name]: value
-        }));
+    const handleEditReserva = (id: string | number, formData: ReservaFormData) => {
+        const data = {
+            sala_id: parseInt(formData.sala_id),
+            capacitador_ids: formData.capacitador_ids,
+            equipo_ids: formData.equipo_ids,
+            user_id: formData.user_id ? parseInt(formData.user_id) : null,
+            fecha: formData.fecha,
+            hora_entrada: formData.hora_entrada,
+            hora_salida: formData.hora_salida
+        };
+
+        setIsEditingReserva(true);
+        router.put(`/reservas/${id}`, data, {
+            onSuccess: () => {
+                setShowEditDialog(false);
+                setSelectedReservaData(null);
+                setIsEditingReserva(false);
+            },
+            onError: (errors) => {
+                console.error('Error al editar reserva:', errors);
+                if (errors.hora_entrada) {
+                    alert(errors.hora_entrada);
+                }
+                setIsEditingReserva(false);
+            },
+            preserveScroll: false
+        });
     };
 
     return (
@@ -211,90 +255,65 @@ export default function Calendar() {
                                         hour12: false
                                     }}
                                 />
-                                
-                                <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
-                                    <DialogContent>
-                                        <DialogHeader>
-                                            <DialogTitle>Nueva Reserva</DialogTitle>
-                                        </DialogHeader>
-                                        <form onSubmit={handleCreateReserva} className="space-y-4">
-                                            <div>
-                                                <Label htmlFor="docente_id">Docente</Label>
-                                                <Select
-                                                    name="docente_id"
-                                                    value={formData.docente_id}
-                                                    onValueChange={(value) => 
-                                                        setFormData(prev => ({ ...prev, docente_id: value }))
-                                                    }
-                                                    required
-                                                >
-                                                    <SelectTrigger>
-                                                        <SelectValue placeholder="Seleccione un docente" />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        {docentes.map((docente) => (
-                                                            <SelectItem key={docente.value} value={String(docente.value)}>
-                                                                {docente.label}
-                                                            </SelectItem>
-                                                        ))}
-                                                    </SelectContent>
-                                                </Select>
-                                            </div>
-                                            
-                                            <div>
-                                                <Label htmlFor="fecha">Fecha</Label>
-                                                <Input
-                                                    type="date"
-                                                    name="fecha"
-                                                    value={formData.fecha}
-                                                    onChange={handleInputChange}
-                                                    required
-                                                />
-                                            </div>
-                                            
-                                            <div className="grid grid-cols-2 gap-4">
-                                                <div>
-                                                    <Label htmlFor="hora_entrada">Hora de entrada</Label>
-                                                    <Input
-                                                        type="time"
-                                                        name="hora_entrada"
-                                                        value={formData.hora_entrada}
-                                                        onChange={handleInputChange}
-                                                        required
-                                                    />
-                                                </div>
-                                                <div>
-                                                    <Label htmlFor="hora_salida">Hora de salida</Label>
-                                                    <Input
-                                                        type="time"
-                                                        name="hora_salida"
-                                                        value={formData.hora_salida}
-                                                        onChange={handleInputChange}
-                                                        required
-                                                    />
-                                                </div>
-                                            </div>
-                                            
-                                            <div className="flex justify-end space-x-2 pt-4">
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    onClick={() => setShowCreateDialog(false)}
-                                                >
-                                                    Cancelar
-                                                </Button>
-                                                <Button type="submit">
-                                                    <Plus className="mr-2 h-4 w-4" />
-                                                    Crear Reserva
-                                                </Button>
-                                            </div>
-                                        </form>
-                                    </DialogContent>
-                                </Dialog>
                             </div>
                         </div>
                     </div>
                 </div>
+
+                {/* Modal para crear reserva */}
+                <ModalCreateReserva
+                    isOpen={showCreateDialog}
+                    onOpenChange={setShowCreateDialog}
+                    onSubmit={handleCreateReserva}
+                    capacitadores={capacitadores}
+                    equipos={equipos}
+                    users={users}
+                    initialData={initialCreateData}
+                    salaId={sala.id}
+                />
+
+                {/* Modal para editar reserva */}
+                <ModalEditReserva
+                    isOpen={showEditDialog}
+                    onOpenChange={setShowEditDialog}
+                    onSubmit={handleEditReserva}
+                    capacitadores={capacitadores}
+                    equipos={equipos}
+                    users={users}
+                    reservaData={selectedReservaData ? {
+                        id: selectedReservaData.id,
+                        fecha: selectedReservaData.fecha,
+                        hora_entrada: selectedReservaData.hora_entrada,
+                        hora_salida: selectedReservaData.hora_salida,
+                        capacitadores: selectedReservaData.capacitadores || [],
+                        equipos: selectedReservaData.equipos || [],
+                        user: selectedReservaData.user || null,
+                    } : null}
+                    salaId={sala.id}
+                    isLoading={isEditingReserva}
+                />
+
+                {/* Modal para visualizar detalles de la reserva */}
+                <InfoReserva
+                    isOpen={showInfoReserva}
+                    onOpenChange={setShowInfoReserva}
+                    reserva={selectedReservaData ? {
+                        id: selectedReservaData.id,
+                        fecha: selectedReservaData.fecha,
+                        hora_entrada: selectedReservaData.hora_entrada,
+                        hora_salida: selectedReservaData.hora_salida,
+                        sala_nombre: sala.nombre,
+                        capacitadores: (selectedReservaData.capacitadores || []) as unknown as Record<string, unknown>[],
+                        equipos: (selectedReservaData.equipos || []) as unknown as Record<string, unknown>[],
+                        user: (selectedReservaData.user || null) as unknown as Record<string, unknown> | null,
+                    } : null}
+                    onEdit={() => {
+                        setShowInfoReserva(false);
+                        setShowEditDialog(true);
+                    }}
+                    onDelete={handleDeleteReserva}
+                    isLoading={isDeletingReserva}
+                />
             </div>
         </AppLayout>
     );

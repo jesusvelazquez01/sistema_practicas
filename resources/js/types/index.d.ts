@@ -20,6 +20,7 @@ export interface NavItem {
     href: NonNullable<InertiaLinkProps['href']>;
     icon?: LucideIcon | null;
     isActive?: boolean;
+    badge?: number | null; 
 }
 
 export interface SharedData {
@@ -42,40 +43,40 @@ export interface User {
     [key: string]: unknown; // This allows for additional properties...
 }
 //Crear Interfaces del Proyecto
-export interface Docente {
+export interface Capacitador {
     id: number;
     nombre: string;
     apellido: string;
     email: string;
-    carrera_id: number;
-    created_at: string;
-    updated_at: string;
+    area_id: number;
 }
-export type  Turno = 'Mañana' | 'Tarde' | 'Noche';
 
-export interface Carrera {
+
+export interface Area {
     id: number;
     nombre: string;
-    turno: Turno;
     created_at: string;
     updated_at: string;
 }
-export type Disponibilidad = 'Libre' | 'Ocupada' | 'En Mantenimiento';
+export type Disponibilidad = 'Activa' | 'Ocupada' | 'En Mantenimiento';
 export interface Sala {
     id: number;
     nombre: string;
+    capacidad: number;
+    imagen_url?: string;
     disponibilidad: Disponibilidad;
     created_at: string;
     updated_at: string;
 }
-export interface Elemento{
+export interface Equipo{
     id: number;
     nombre: string;
     marca: string;
-    cantidad: number;
+    modelo: string;
+    sistema_operativo: string;
+    fecha_adquisicion: string;
+    imagen_url?: string;
     estado: string;
-    created_at: string;
-    updated_at: string;
 }
 //Para poder usar el datable esto es un copia y pego nomas no hay que tocar nada en esta interfaz
 export interface PaginatedData<T> {
@@ -107,7 +108,61 @@ export interface DocenteConReservas {
     apellido: string;
     total_reservas: number;
 }
-
+export type AccionReserva = 'Crear' | 'Editar' | 'Cancelar';
+export type EstadoReserva = 'En proceso' | 'Completada' | 'Cancelada';
+export interface Reserva {
+    id: number;
+    fecha: string;
+    hora_entrada: string;
+    hora_salida: string;
+    sala_id: number;
+    capacitador?: Capacitador;
+    equipo?: Equipo;
+    user?: User;
+    //Acciones y estado de la reserva
+    accion: AccionReserva;
+    estado: EstadoReserva;
+    created_at: string;
+    updated_at: string;
+}
+//Estas interfaces son de los select componentes
+export interface CapacitadorOption {
+    value: number;
+    label: string;
+}
+//Estas interfaces son de los select componentes, de equipos
+export interface EquipoOption {
+    value: number;
+    label: string;
+}
+//Interface para usuarios en selects aunque no se utlizara aun
+export interface UserOption {
+    value: number;
+    label: string;
+}
+export type EstadoPrestamo= 'Prestado' | 'Devuelto';
+export type EstadoBateria= 'Bueno' | 'Regular' | 'Malo';
+export type EstadoPantalla= 'Bueno'| 'Regular' | 'Malo';
+export type EstadoTeclado = 'Bueno'| 'Regular' | 'Malo'; 
+//Interface para tomar prestamo
+export interface Prestacion{
+    id: number;
+    capacitador_id: number;
+    equipo_id: number;
+    fecha_inicio: string;
+    
+    estado: EstadoPrestamo;
+    token: string;
+    //Atributos de devolucion
+    fecha_fin: string;
+    estado_bateria: EstadoBateria;
+    estado_pantalla: EstadoPantalla;
+    estado_teclado: EstadoTeclado;
+    observaciones_prestamo: string;
+    created_at: string;
+    updated_at: string;
+}
+//Estasdisticas de props en dashboard
 export interface StatsProps {
     total_salas: number;
     total_reservas: number;
@@ -122,12 +177,11 @@ export interface PageProps {
     // Propiedades específicas
     stats: StatsProps;
     sala: PaginatedData<Sala>;
-    carrera: PaginatedData<Carrera>;
+    area: PaginatedData<Area>;
     salas: number;
     reservas: number;
-    elementos: number;
-    reservasporsala: Record<string, number>;
-    docentesConReservas: Record<string, number>;
+    equipos: PaginatedData<Equipo>;
+    //los mensajes flash
     flash: {
         success: string | null;
         error: string | null;

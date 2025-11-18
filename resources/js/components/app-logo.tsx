@@ -7,8 +7,8 @@ export default function AppLogo() {
                 <AppLogoIcon className="size-5 fill-current text-white dark:text-black" />
             </div>
             <div className="ml-1 grid flex-1 text-left text-sm">
-                <span className="mb-0.5 truncate leading-tight font-semibold">
-                    Nuevo Horizonte Soft
+                <span className="mb-0.5 truncate leading-tight font-semibold text-neutral-700 dark:text-white">
+                    Ministerio de Planificacion y Modernización
                 </span>
             </div>
         </>

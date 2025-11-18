@@ -2,10 +2,8 @@ import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, Sala, PageProps } from '@/types';
 import salas from '@/routes/salas';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { DataTable } from '@/components/ui/data-table';
-import { ColumnDef } from '@tanstack/react-table';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Check, DoorOpen, Pencil, Trash2, Plus, List } from 'lucide-react';
 import { useState } from 'react';
 import { 
@@ -37,66 +35,6 @@ export default function Index() {
     // Tipado correcto y extracción de datos paginados
     const { sala } = usePage<PageProps>().props;
 
-    const columns: ColumnDef<Sala>[] = [
-        {
-            accessorKey: 'nombre',
-            header: 'Nombre',
-            cell: ({ row }) => (
-                <div className="flex items-center gap-2">
-                    <DoorOpen className="h-4 w-4 text-blue-500" />
-                    <div>
-                        <p className="font-medium">
-                            {row.original.nombre}
-                        </p>
-                    </div>
-                </div>
-            ),
-        },
-        {
-            accessorKey: 'disponibilidad',
-            header: 'Disponibilidad',
-            cell: ({ row }) => (
-                <div className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-blue-500" />
-                    <div>
-                        <p className="font-medium">
-                            {row.original.disponibilidad}
-                        </p>
-                    </div>
-                </div>
-            ),
-        },
-        {
-            id: 'actions',
-            header: 'Acciones',
-            cell: ({ row }) => {
-                const salaItem = row.original;
-                return (
-                    <div className='flex gap-2'>
-                        {/* Link con ID para editar */}
-                        <Link href={salas.edit(salaItem.id).url}>
-                            <Button size="sm" variant="default">
-                                <Pencil className='h-4 w-4'/>
-                            </Button>
-                        </Link>
-                        {/* Botón de eliminar */}
-                        <Button
-                            variant="destructive"
-                            size="sm"
-                            onClick={() => {
-                                setRecordIdToDelete(salaItem.id);
-                                setSelectedSala(salaItem);
-                                setIsDialogOpen(true);
-                            }}
-                        >
-                            <Trash2 className='h-4 w-4'/>
-                        </Button>
-                    </div>
-                );
-            },
-        },
-    ];
-
     // Handler para cambios de página
     const handlePageChange = (url: string | null) => {
         if (url) {
@@ -116,8 +54,8 @@ export default function Index() {
                     
                     {/* Header principal */}
                     <div className="text-align-left">
-                        <h1 className="text-2xl font-bold bg-gradient-to-r bg-blue-400 bg-clip-text text-transparent flex items-center gap-2">
-                            <List className="h-5 w-5 text-blue-400" />
+                        <h1 className="text-2xl font-bold bg-gradient-to-r bg-orange-400 bg-clip-text text-transparent flex items-center gap-2">
+                            <List className="h-5 w-5 text-orange-400" />
                             Gestión de Salas
                         </h1>
                         <p className="text-slate-600 ">
@@ -130,13 +68,13 @@ export default function Index() {
                     <Card className="shadow-lg border-2 dark:border-blue-300">
                         <CardHeader className="bg-gradient-to-r flex flex-row items-center justify-between">
                             <div className="flex items-center gap-2">
-                                <DoorOpen className="h-5 w-5 text-blue-400" />
-                                <CardTitle className="text-blue-400">
+                                <DoorOpen className="h-5 w-5 text-orange-400" />
+                                <CardTitle className="text-orange-400">
                                     Lista de Salas
                                 </CardTitle>
                             </div>
                             <Link href={salas.create.url()}>
-                                <Button className="gap-2 bg-blue-400">
+                                <Button className="gap-2">
                                     <Plus className="h-4 w-4" />
                                     Crear Sala
                                 </Button>
@@ -144,17 +82,85 @@ export default function Index() {
                         </CardHeader>
 
                         <CardContent className="pt-6">
-                            <DataTable
-                                columns={columns}
-                                data={sala.data}
-                                pagination={{
-                                    from: sala.from,
-                                    to: sala.to,
-                                    total: sala.total,
-                                    links: sala.links,
-                                    OnPageChange: handlePageChange
-                                }}
-                            />
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                {sala.data.map((salaItem) => (
+                                    <Card key={salaItem.id} className="shadow-md hover:shadow-lg transition-shadow">
+                                        <CardHeader className="pb-3">
+                                            <div className="flex items-center gap-2">
+                                                <DoorOpen className="h-5 w-5 text-orange-400" />
+                                                <CardTitle className="text-lg">{salaItem.nombre}</CardTitle>
+                                            </div>
+                                            {salaItem.imagen_url && (
+                                                <img 
+                                                    src={salaItem.imagen_url} 
+                                                    alt={salaItem.nombre} 
+                                                    className="w-full h-32 object-cover rounded-md mt-2"
+                                                />
+                                            )}
+                                        </CardHeader>
+                                        <CardContent>
+                                            <div className="space-y-2">
+                                                <div className="flex items-center gap-2">
+                                                    <Check className="h-4 w-4 text-green-500" />
+                                                    <span className="text-sm font-medium">Disponibilidad:</span>
+                                                    <span className={`px-2 py-1 rounded-full text-xs ${
+                                                        salaItem.disponibilidad === 'Activa' ? 'bg-green-100 text-green-800' :
+                                                        salaItem.disponibilidad === 'Ocupada' ? 'bg-red-100 text-red-800' :
+                                                        'bg-yellow-100 text-yellow-800'
+                                                    }`}>
+                                                        {salaItem.disponibilidad}
+                                                    </span>
+                                                </div>
+                                                {salaItem.capacidad && (
+                                                    <div className="flex items-center gap-2">
+                                                        <List className="h-4 w-4 text-blue-500" />
+                                                        <span className="text-sm font-medium">Capacidad:</span>
+                                                        <span>{salaItem.capacidad} personas</span>
+                                                    </div>
+                                                )}
+                                            </div>
+                                            <div className="flex gap-2 mt-4">
+                                                <Link href={salas.edit(salaItem.id).url}>
+                                                    <Button size="sm" variant="outline" className="flex-1">
+                                                        <Pencil className="h-4 w-4 mr-1" />
+                                                        Editar
+                                                    </Button>
+                                                </Link>
+                                                <Button
+                                                    variant="destructive"
+                                                    size="sm"
+                                                    className="flex-1"
+                                                    onClick={() => {
+                                                        setRecordIdToDelete(salaItem.id);
+                                                        setSelectedSala(salaItem);
+                                                        setIsDialogOpen(true);
+                                                    }}
+                                                >
+                                                    <Trash2 className="h-4 w-4 mr-1" />
+                                                    Eliminar
+                                                </Button>
+                                            </div>
+                                        </CardContent>
+                                    </Card>
+                                ))}
+                            </div>
+                            
+                            {/* Paginación simple */}
+                            {sala.last_page > 1 && (
+                                <div className="flex justify-center gap-2 mt-6">
+                                    {sala.links.map((link, index) => (
+                                        <Button
+                                            key={index}
+                                            variant={link.active ? "default" : "outline"}
+                                            size="sm"
+                                            disabled={!link.url}
+                                            onClick={() => link.url && handlePageChange(link.url)}
+                                        >
+                                            {link.label.replace('&laquo;', '«').replace('&raquo;', '»')}
+                                        </Button>
+                                    ))}
+                                </div>
+                            )}
                         </CardContent>
                     </Card>
 

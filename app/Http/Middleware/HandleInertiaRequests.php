@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use App\Models\Sala;
 use App\Models\Reserva;
 use App\Models\Elemento;
+use App\Models\Equipo;
 use Illuminate\Support\Facades\DB;
 use Inertia\Middleware;
 
@@ -43,7 +44,7 @@ class HandleInertiaRequests extends Middleware
         [$message, $author] = str(Inspiring::quotes()->random())->explode('-');
         $salas = Sala::count();
         $reservas = Reserva::count();
-        $elementos = Elemento::count();
+        $equipos = Equipo::count();
         // Obtener reservas por sala con el nombre de la sala
         $reservasPorSala = Reserva::query()
             ->join('salas', 'reservas.sala_id', '=', 'salas.id')
@@ -54,7 +55,7 @@ class HandleInertiaRequests extends Middleware
             ->toArray();
 
         // Obtener docentes con más reservas
-        $docentesConReservas = Reserva::query()
+        /*$docentesConReservas = Reserva::query()
             ->join('docentes', 'reservas.docente_id', '=', 'docentes.id')
             ->select(
                 'docentes.id', 
@@ -66,7 +67,7 @@ class HandleInertiaRequests extends Middleware
             ->orderByDesc('total_reservas')
             ->get()
             ->toArray();
-
+*/
         return [
             ...parent::share($request),
             'name' => config('app.name'),
@@ -74,9 +75,9 @@ class HandleInertiaRequests extends Middleware
             'stats' => [
                 'total_salas' => $salas,
                 'total_reservas' => $reservas,
-                'total_elementos' => $elementos,
+                'total_equipos' => $equipos,
                 'reservas_por_sala' => $reservasPorSala,
-                'docentes_con_reservas' => $docentesConReservas
+               // 'docentes_con_reservas' => $docentesConReservas
             ],
             'auth' => [
                 'user' => $request->user(),

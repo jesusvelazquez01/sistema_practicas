@@ -10,7 +10,15 @@ class Sala extends Model
     protected $fillable =[
         'nombre',
         'disponibilidad',
+        'capacidad',
+        'imagen_url',
     ];
+
+    public function getImagenUrlAttribute($value)
+    {
+        return $value ? (str_starts_with($value, '/storage/') ? $value : '/storage/' . $value) : null;
+    }
+
     public function reservas(){
         return $this->hasMany(Reserva::class);
     }

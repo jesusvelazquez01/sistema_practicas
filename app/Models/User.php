@@ -46,4 +46,9 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
+
+    //relaciones del sistemna
+    public function reservas(){
+        return $this->hasMany(Reserva::class);
+    }
 }
